@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wheel Strategy Trading App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css?v=20261011-candles" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded bg-gradient-to-br from-emerald-500 to-cyan-500 grid place-items-center font-bold">W</div>
+        <h1 class="text-lg font-semibold tracking-tight">Wheel Strategy</h1>
+        <span id="provider-pill" class="ml-3 px-2 py-0.5 text-xs rounded bg-slate-800 text-slate-300">—</span>
+      </div>
+      <nav class="flex gap-1 text-sm">
+        <button class="tab-btn" data-tab="dashboard">Dashboard</button>
+        <button class="tab-btn" data-tab="chain">Chain</button>
+        <button class="tab-btn" data-tab="csp">CSP Scanner</button>
+        <button class="tab-btn" data-tab="cc">CC Manager</button>
+        <button class="tab-btn" data-tab="positions">Positions</button>
+        <button class="tab-btn" data-tab="watchlist">Watchlist</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6">
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="flex flex-wrap items-end gap-3 mb-6">
+        <div>
+          <label class="text-xs text-slate-400 uppercase tracking-wide">Symbol</label>
+          <input id="dash-symbol" class="input w-32" value="AAPL" />
+        </div>
+        <button id="dash-load" class="btn-primary">Load</button>
+        <div id="dash-quote" class="ml-auto text-right text-sm text-slate-300"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <div id="card-iv" class="card">
+          <h3 class="card-title">IV Rank</h3>
+          <div id="iv-content" class="text-slate-400 text-sm">—</div>
+        </div>
+        <div id="card-macd" class="card">
+          <h3 class="card-title">MACD (daily 12/26/9)</h3>
+          <div id="macd-content" class="text-slate-400 text-sm">—</div>
+        </div>
+        <div id="card-trend" class="card">
+          <h3 class="card-title">Trend (200WMA / 1W HMA)</h3>
+          <div id="trend-content" class="text-slate-400 text-sm">—</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1">
+            <span class="text-xs muted uppercase tracking-wide">Bars</span>
+            <select id="interval-selector" class="input" style="width: auto; padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+              <option value="1d">Daily</option>
+              <option value="1wk">Weekly</option>
+              <option value="1mo">Monthly</option>
+              <option value="1y">Yearly</option>
+            </select>
+          </div>
+          <div id="tf-selector" class="flex gap-1">
+            <button class="tf-btn" data-tf="1M">1M</button>
+            <button class="tf-btn" data-tf="3M">3M</button>
+            <button class="tf-btn" data-tf="6M">6M</button>
+            <button class="tf-btn" data-tf="YTD">YTD</button>
+            <button class="tf-btn active" data-tf="1Y">1Y</button>
+            <button class="tf-btn" data-tf="2Y">2Y</button>
+            <button class="tf-btn" data-tf="5Y">5Y</button>
+            <button class="tf-btn" data-tf="MAX">Max</button>
+          </div>
+        </div>
+        <div id="tf-range" class="text-xs muted"></div>
+      </div>
+      <div class="card mb-4">
+        <h3 class="card-title">Price + 200-week SMA + 1-week HMA</h3>
+        <canvas id="chart-price" height="120"></canvas>
+      </div>
+      <div class="card mb-4">
+        <h3 class="card-title">MACD</h3>
+        <canvas id="chart-macd" height="80"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="card-title mb-0">Smart Money Zone (DiCarlo)</h3>
+          <div class="flex items-center gap-2">
+            <select id="smz-interval" class="input" style="width: auto; padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+              <option value="1d">Daily</option>
+              <option value="1wk">Weekly</option>
+            </select>
+            <button id="smz-reload" class="tf-btn">Reload</button>
+          </div>
+        </div>
+        <div id="smz-content" class="text-slate-400 text-sm">—</div>
+      </div>
+    </section>
+
+    <!-- CHAIN -->
+    <section id="tab-chain" class="tab-panel hidden">
+      <div class="card mb-4">
+        <h2 class="card-title">Option Chain</h2>
+        <p class="text-xs text-slate-400 mb-3">Calls on the left, puts on the right. Click any cell to jump straight to the CSP scanner (puts) or CC manager (calls) for that strike + expiration.</p>
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+          <div><label class="lbl">Symbol</label><input id="chain-symbol" class="input" value="AAPL" /></div>
+          <div class="md:col-span-2"><label class="lbl">Expiration</label>
+            <div id="chain-exp-list" class="flex gap-1 overflow-x-auto pb-1"></div>
+          </div>
+          <div><label class="lbl">Strikes around spot</label><input id="chain-window" class="input" type="number" step="0.05" value="0.20" /></div>
+          <div><button id="chain-run" class="btn-primary w-full">Load</button></div>
+          <div id="chain-spot" class="text-sm text-slate-300"></div>
+        </div>
+      </div>
+      <div class="card overflow-x-auto">
+        <table id="chain-table" class="w-full text-xs">
+          <thead>
+            <tr>
+              <th colspan="5" class="text-center text-emerald-300">CALLS</th>
+              <th class="text-center">STRIKE</th>
+              <th colspan="5" class="text-center text-rose-300">PUTS</th>
+            </tr>
+            <tr id="chain-subhead"></tr>
+          </thead>
+          <tbody id="chain-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CSP SCANNER -->
+    <section id="tab-csp" class="tab-panel hidden">
+      <div class="card mb-4">
+        <h2 class="card-title">Cash-Secured Put Scanner</h2>
+        <p class="text-xs text-slate-400 mb-3">Pick a ticker, expiration, target discount % and how much you'd commit. We rank strikes by ROI, premium, and probability of assignment.</p>
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+          <div><label class="lbl">Symbol</label><input id="csp-symbol" class="input" value="AAPL" /></div>
+          <div><label class="lbl">Expiration</label><select id="csp-expiration" class="input"></select></div>
+          <div><label class="lbl">Investment $</label><input id="csp-investment" class="input" type="number" value="10000" /></div>
+          <div><label class="lbl">Discount %</label><input id="csp-discount" class="input" type="number" step="0.01" value="0.08" /></div>
+          <div><label class="lbl">Window %</label><input id="csp-window" class="input" type="number" step="0.01" value="0.15" /></div>
+          <div><button id="csp-run" class="btn-primary w-full">Scan</button></div>
+        </div>
+      </div>
+      <div id="csp-summary" class="mb-3 text-sm text-slate-300"></div>
+      <div class="card overflow-x-auto">
+        <table id="csp-table" class="w-full text-sm">
+          <thead><tr id="csp-head"></tr></thead>
+          <tbody id="csp-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CC MANAGER -->
+    <section id="tab-cc" class="tab-panel hidden">
+      <div class="card mb-4">
+        <h2 class="card-title">Covered Call Manager</h2>
+        <p class="text-xs text-slate-400 mb-3">For a position you already own — pick the expiration and we'll show a strike ladder with premium, % move before called away, and total return if assigned.</p>
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+          <div><label class="lbl">Symbol</label><input id="cc-symbol" class="input" value="RKLB" /></div>
+          <div><label class="lbl">Expiration</label><select id="cc-expiration" class="input"></select></div>
+          <div><label class="lbl">Shares owned</label><input id="cc-shares" class="input" type="number" value="100" /></div>
+          <div><label class="lbl">Cost basis $/share</label><input id="cc-cost" class="input" type="number" step="0.01" value="20.00" /></div>
+          <div><label class="lbl">Window %</label><input id="cc-window" class="input" type="number" step="0.01" value="0.15" /></div>
+          <div><button id="cc-run" class="btn-primary w-full">Scan</button></div>
+        </div>
+      </div>
+      <div id="cc-summary" class="mb-3 text-sm text-slate-300"></div>
+      <div class="card overflow-x-auto">
+        <table id="cc-table" class="w-full text-sm">
+          <thead><tr id="cc-head"></tr></thead>
+          <tbody id="cc-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- POSITIONS -->
+    <section id="tab-positions" class="tab-panel hidden">
+      <div class="card mb-4">
+        <h2 class="card-title">Account</h2>
+        <p class="text-xs text-slate-400 mb-3">Your cash balance feeds the CSP scanner's default sizing. The wheel only needs cash (for puts) and shares (for calls) — both shown below.</p>
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 items-end mb-3">
+          <div><label class="lbl">Cash balance $</label><input id="acct-cash" class="input" type="number" step="100" /></div>
+          <div><button id="acct-save" class="btn-primary w-full">Save</button></div>
+        </div>
+        <div id="acct-summary" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm"></div>
+      </div>
+      <div class="card mb-4">
+        <h2 class="card-title">Add Position</h2>
+        <form id="pos-form" class="grid grid-cols-2 md:grid-cols-7 gap-3 items-end">
+          <div><label class="lbl">Leg</label>
+            <select name="leg" class="input">
+              <option value="shares">Shares</option>
+              <option value="cash_secured_put">Cash-Secured Put</option>
+              <option value="covered_call">Covered Call</option>
+            </select>
+          </div>
+          <div><label class="lbl">Symbol</label><input name="symbol" class="input" required /></div>
+          <div><label class="lbl">Qty</label><input name="quantity" class="input" type="number" required /></div>
+          <div><label class="lbl">Strike</label><input name="strike" class="input" type="number" step="0.01" /></div>
+          <div><label class="lbl">Expiration</label><input name="expiration" class="input" type="date" /></div>
+          <div><label class="lbl">Premium / Cost basis</label><input name="price" class="input" type="number" step="0.01" /></div>
+          <div><button class="btn-primary w-full">Add</button></div>
+        </form>
+      </div>
+      <div class="card overflow-x-auto">
+        <h2 class="card-title">Open Positions</h2>
+        <table class="w-full text-sm">
+          <thead><tr id="pos-head"></tr></thead>
+          <tbody id="pos-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- WATCHLIST -->
+    <section id="tab-watchlist" class="tab-panel hidden">
+      <div class="card mb-4">
+        <h2 class="card-title">Add to Watchlist</h2>
+        <form id="wl-form" class="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+          <div><label class="lbl">Symbol</label><input name="symbol" class="input" required /></div>
+          <div><label class="lbl">Discount %</label><input name="target_discount_pct" class="input" type="number" step="0.01" value="0.08" /></div>
+          <div><label class="lbl">IV Rank ≥</label><input name="iv_rank_min" class="input" type="number" step="1" placeholder="50" /></div>
+          <div><label class="lbl">Alert price &lt;</label><input name="price_below" class="input" type="number" step="0.01" /></div>
+          <div><label class="lbl">Alert price &gt;</label><input name="price_above" class="input" type="number" step="0.01" /></div>
+          <div><button class="btn-primary w-full">Add</button></div>
+        </form>
+      </div>
+      <div id="wl-alerts" class="mb-4"></div>
+      <div class="card overflow-x-auto">
+        <h2 class="card-title">Watchlist</h2>
+        <table class="w-full text-sm">
+          <thead><tr id="wl-head"></tr></thead>
+          <tbody id="wl-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/app.js?v=20261011-candles"></script>
+</body>
+</html>
